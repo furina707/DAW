@@ -196,7 +196,7 @@ pub fn buildReplicaProject(backing: std.mem.Allocator, original_ref_path: []cons
 
     if (original_ref_path.len > 0) {
         const ref_track = p.addTrack("原曲音频（参考）", "#8b5cf6");
-        ref_track.muted = true;
+        ref_track.muted = false;
         ref_track.volume = 0.85;
         const asset = a.create(model.Asset) catch return p;
         const id = model.newId(a);

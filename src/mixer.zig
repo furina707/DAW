@@ -249,10 +249,12 @@ pub const RenderResult = struct {
 
 /// Shared soft limiter used by both offline export and realtime WASAPI output.
 pub fn softLimit(v: f32) f32 {
+    // Only catch true overs near full scale; normal levels pass through untouched
+    // (an aggressive 0.85 threshold caused ~12% THD on loud reference audio).
     const av = @abs(v);
-    if (av <= 0.85) return v;
-    const ex = (av - 0.85) / 0.15;
-    const soft: f32 = 0.85 + 0.13 * (ex / (1.0 + ex));
+    if (av <= 0.98) return v;
+    const ex = (av - 0.98) / 0.10;
+    const soft: f32 = 0.98 + 0.015 * (ex / (1.0 + ex));
     return if (v < 0) -soft else soft;
 }
 
@@ -289,9 +291,6 @@ pub fn renderToWav(alloc: std.mem.Allocator, project: *model.Project, cache: *As
     while (written < total_frames) {
         const n = @min(chunk, total_frames - written);
         renderBlock(project, cache, @as(f64, @floatFromInt(written)) / OUT_RATE, n, stereo[written * 2 ..]);
-        for (stereo[written * 2 .. (written + n) * 2]) |*sample_val| {
-            sample_val.* = softLimit(sample_val.*);
-        }
         for (stereo[written * 2 .. (written + n) * 2]) |v| {
             if (@abs(v) > peak) peak = @abs(v);
             sum_sq += @as(f64, v) * v;
@@ -299,6 +298,13 @@ pub fn renderToWav(alloc: std.mem.Allocator, project: *model.Project, cache: *As
         written += n;
     }
     try audio.writeWavPcm16(alloc, path, stereo, OUT_RATE, 2);
+    // Clean block-level peak normalization instead of per-sample soft clipping (no harmonic distortion)
+    if (peak > 0.98) {
+        const scale: f32 = 0.98 / peak;
+        for (stereo) |*v| v.* *= scale;
+        peak = 0.98;
+        sum_sq *= @as(f64, scale) * @as(f64, scale);
+    }
     cache.piano_sp.?.engine.reset();
     const rms: f32 = @floatCast(@sqrt(sum_sq / @as(f64, @floatFromInt(total_frames * 2))));
     return .{ .seconds = @as(f64, @floatFromInt(total_frames)) / OUT_RATE, .frames = total_frames, .peak = peak, .rms = rms };
@@ -366,6 +372,7 @@ pub const Player = struct {
     // Master output gain with smooth ramp (avoids clicks on transport / listen-mode changes)
     master_gain: std.atomic.Value(f32) = .init(0),
     master_current: f32 = 0,
+    limiter_gain: f32 = 1.0,
     // SRWLOCK protects project/cache pointers while the audio thread reads them
     state_lock: usize = 0,
     allow_engine: bool = true,
@@ -697,6 +704,15 @@ fn runWasapi(p: *Player) !void {
 
         // Smooth master fade (≈8ms) to eliminate clicks on start/stop/seek/mode switch
         const target_gain = p.master_gain.load(.seq_cst);
+        // Fast-attack / slow-release master gain limiter: preserves waveform shape (no THD)
+        var pre_peak: f32 = 0;
+        for (data[0 .. n_frames * 2]) |v| pre_peak = @max(pre_peak, @abs(v));
+        const wanted: f32 = if (pre_peak > 0.98) 0.98 / pre_peak else 1.0;
+        if (wanted < p.limiter_gain) {
+            p.limiter_gain = wanted;
+        } else {
+            p.limiter_gain += (wanted - p.limiter_gain) * 0.01;
+        }
         var out_ptr: [*]u8 = undefined;
         const hr_get = get_buf(rc, n_frames, &out_ptr);
         if (hr_get < 0) {
@@ -708,7 +724,7 @@ fn runWasapi(p: *Player) !void {
             p.master_current += (target_gain - p.master_current) * 0.0025;
             const g = p.master_current;
             for (0..2) |c| {
-                dst[i * 2 + c] = softLimit(data[i * 2 + c] * g);
+                dst[i * 2 + c] = softLimit(data[i * 2 + c] * g * p.limiter_gain);
             }
         }
         _ = release_buf(rc, n_frames, 0);

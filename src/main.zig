@@ -148,9 +148,9 @@ pub const App = struct {
     }
 
     pub fn initWithMode(alloc: std.mem.Allocator, with_original_ref: bool) App {
-        const ogg_abs = if (with_original_ref) locateOriginalOgg(alloc) else &.{};
-        const p = replica_song.buildReplicaProject(alloc, ogg_abs);
-        if (ogg_abs.len > 0) alloc.free(ogg_abs);
+        const ref_abs = if (with_original_ref) locateReferenceAudio(alloc) else &.{};
+        const p = replica_song.buildReplicaProject(alloc, ref_abs);
+        if (ref_abs.len > 0) alloc.free(ref_abs);
 
         const lp = alloc.create(piano.LiveSynth) catch @panic("OOM");
         lp.* = piano.LiveSynth.init(alloc) catch @panic("OOM");
@@ -634,12 +634,12 @@ pub const App = struct {
     pub fn loadDefaultReplica(self: *App) void {
         self.player.stop();
         self.resetProjectUiState();
-        const ogg_abs = locateOriginalOgg(self.alloc);
-        defer if (ogg_abs.len > 0) self.alloc.free(ogg_abs);
+        const ref_abs = locateReferenceAudio(self.alloc);
+        defer if (ref_abs.len > 0) self.alloc.free(ref_abs);
         self.player.lockState();
         defer self.player.unlockState();
         self.project.deinit();
-        self.project = replica_song.buildReplicaProject(self.alloc, ogg_abs);
+        self.project = replica_song.buildReplicaProject(self.alloc, ref_abs);
         if (self.project_path) |p| self.alloc.free(p);
         self.project_path = null;
         self.syncBpmField();
@@ -1230,13 +1230,18 @@ fn fileExistsWide(w: [*:0]const u16) bool {
     return attr != 0xFFFFFFFF and (attr & 0x10) == 0;
 }
 
-fn locateOriginalOgg(alloc: std.mem.Allocator) []u8 {
-    const ogg_name = "净友 - 圣诞结(Lonely Christmas) (净友钢琴版) [mqms2].ogg";
+fn locateReferenceAudio(alloc: std.mem.Allocator) []u8 {
+    const candidates = [_][]const u8{
+        "陈奕迅 - Lonely Christmas [mqms2].flac",
+        "净友 - 圣诞结(Lonely Christmas) (净友钢琴版) [mqms2].ogg",
+    };
     // 1. Try current working directory (relative path works with CreateFileW in audio decoder)
-    const cwd_w = std.unicode.utf8ToUtf16LeAllocZ(alloc, ogg_name) catch return &.{};
-    defer alloc.free(cwd_w);
-    if (fileExistsWide(cwd_w.ptr)) {
-        return alloc.dupe(u8, ogg_name) catch &.{};
+    for (candidates) |name| {
+        const cwd_w = std.unicode.utf8ToUtf16LeAllocZ(alloc, name) catch continue;
+        defer alloc.free(cwd_w);
+        if (fileExistsWide(cwd_w.ptr)) {
+            return alloc.dupe(u8, name) catch &.{};
+        }
     }
     // 2. Try directory of executable
     var exe_w: [1024]u16 = undefined;
@@ -1247,14 +1252,16 @@ fn locateOriginalOgg(alloc: std.mem.Allocator) []u8 {
     if (dir_end == 0) return &.{};
     const dir_u8 = std.unicode.utf16LeToUtf8Alloc(alloc, exe_w[0..dir_end-1]) catch return &.{};
     defer alloc.free(dir_u8);
-    const joined = std.fs.path.join(alloc, &.{ dir_u8, ogg_name }) catch return &.{};
-    const jw = std.unicode.utf8ToUtf16LeAllocZ(alloc, joined) catch {
+    for (candidates) |name| {
+        const joined = std.fs.path.join(alloc, &.{ dir_u8, name }) catch continue;
+        const jw = std.unicode.utf8ToUtf16LeAllocZ(alloc, joined) catch {
+            alloc.free(joined);
+            continue;
+        };
+        defer alloc.free(jw);
+        if (fileExistsWide(jw.ptr)) return joined;
         alloc.free(joined);
-        return &.{};
-    };
-    defer alloc.free(jw);
-    if (fileExistsWide(jw.ptr)) return joined;
-    alloc.free(joined);
+    }
     return &.{};
 }
 fn formatTime(buf: []u8, seconds: f64) []const u8 {
@@ -2123,7 +2130,6 @@ extern "kernel32" fn Sleep(ms: u32) callconv(.winapi) void;
 fn sleepMs(ms: u32) void {
     Sleep(ms);
 }
-
 
 
 

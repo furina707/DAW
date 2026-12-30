@@ -9,7 +9,8 @@ const model = @import("model.zig");
 
 pub const SONG_BPM: f64 = 120.0; // 1 beat = 0.5s exactly -> 1ms precision preserved
 pub const SONG_NAME = "圣诞结 (净友钢琴版) 原曲复刻";
-pub const ORIGINAL_DURATION_SEC: f64 = 259.84;
+pub const ORIGINAL_DURATION_SEC: f64 = 259.84; // OGG piano version
+pub const FLAC_DURATION_SEC: f64 = 280.21;     // Eason Chan original FLAC
 
 // 8-byte records: [pitch:u8, start_ms:u32LE, duration_ms:u16LE, velocity:u8]
 const piano_b64 =
@@ -140,7 +141,7 @@ const piano_b64 =
     \\TdrZAwDFAWg=
 ;
 
-pub fn buildReplicaProject(backing: std.mem.Allocator, original_ogg_path: []const u8) model.Project {
+pub fn buildReplicaProject(backing: std.mem.Allocator, original_ref_path: []const u8) model.Project {
     var p = model.Project.init(backing);
     const a = p.alloc();
     p.name = a.dupe(u8, SONG_NAME) catch &.{};
@@ -193,25 +194,26 @@ pub fn buildReplicaProject(backing: std.mem.Allocator, original_ogg_path: []cons
         }
     }
 
-    if (original_ogg_path.len > 0) {
+    if (original_ref_path.len > 0) {
         const ref_track = p.addTrack("原曲音频（参考）", "#8b5cf6");
         ref_track.muted = true;
         ref_track.volume = 0.85;
         const asset = a.create(model.Asset) catch return p;
         const id = model.newId(a);
-        const base = std.fs.path.basename(original_ogg_path);
+        const base = std.fs.path.basename(original_ref_path);
+        const dur = if (std.ascii.endsWithIgnoreCase(base, ".flac")) FLAC_DURATION_SEC else ORIGINAL_DURATION_SEC;
         asset.* = .{
             .id = id,
-            .path = a.dupe(u8, original_ogg_path) catch &.{},
+            .path = a.dupe(u8, original_ref_path) catch &.{},
             .name = a.dupe(u8, base) catch &.{},
-            .duration = ORIGINAL_DURATION_SEC,
+            .duration = dur,
             .sample_rate = 44100,
             .channels = 2,
         };
         p.assets.put(a, id, asset) catch return p;
         const cl = p.addClip(ref_track, asset, 0);
         cl.start = 0;
-        cl.length = ORIGINAL_DURATION_SEC * 2.0;
+        cl.length = dur * 2.0;
         cl.name = a.dupe(u8, "原曲音频参考") catch &.{};
     }
     return p;

@@ -502,13 +502,17 @@ pub const TimelinePanel = struct {
                         hi = @max(hi, @as(f32, @floatFromInt(n.pitch)));
                     }
                     const span = @max(12, hi - lo + 4);
-                    const dot_col: u32 = if (tr.muted) 0x556078 else 0xf4f7ff;
+                    const unit_h = @max(1.2, body_h / span * 0.85);
                     for (cl.notes.items) |n| {
                         const nx = cr.x + 2 + @as(f32, @floatCast(n.start / cl.length)) * @max(1, cr.w - 4);
                         const nw = @max(1.5, @as(f32, @floatCast(n.length / cl.length)) * @max(1, cr.w - 4));
                         if (nx > cr.right()) continue;
                         const ny = body_y + (hi + 1 - @as(f32, @floatFromInt(n.pitch))) / span * (body_h - ctx.s(2));
-                        cnv.fillRect(cpui.Rect.init(nx, ny, @min(nw, cr.right() - nx), @max(1.2, body_h / span * 0.85)), dot_col);
+                        // Mini note dots encode velocity via brightness and height
+                        const vel: f32 = std.math.clamp(@as(f32, @floatFromInt(n.velocity)) / 127.0, 0, 1);
+                        const dot_col: u32 = if (tr.muted) 0x556078 else cpui.render.mixColor(0x6b7b9e, 0xffffff, vel);
+                        const dh = @max(1.2, unit_h * (0.45 + 0.55 * vel));
+                        cnv.fillRect(cpui.Rect.init(nx, ny + (unit_h - dh) * 0.5, @min(nw, cr.right() - nx), dh), dot_col);
                     }
                 } else if (tr.kind != .piano) {
                     if (g_tl_cache) |cache| {

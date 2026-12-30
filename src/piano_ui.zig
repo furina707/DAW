@@ -975,7 +975,12 @@ pub const PianoPanel = struct {
 
                     const is_sel = self.isSelected(.{ .clip = cl, .idx = ni });
                     const nr = cpui.Rect.init(nx + 1, ny, nw - 2, nh);
-                    cnv.fillRoundRect(nr, ctx.s(3), if (is_sel) cpui.render.mixColor(col, 0xffffff, 0.32) else col);
+                    const vel: f32 = std.math.clamp(@as(f32, @floatFromInt(n.velocity)) / 127.0, 0, 1);
+                    const note_col = if (is_sel)
+                        cpui.render.mixColor(col, 0xffffff, 0.32)
+                    else
+                        cpui.render.mixColor(cpui.render.mixColor(0x141b29, col, 0.55), cpui.render.mixColor(col, 0xffffff, 0.35), vel);
+                    cnv.fillRoundRect(nr, ctx.s(3), note_col);
                     if (is_sel and nw > 14) cnv.fillRect(cpui.Rect.init(nr.right() - 3, ny + 3, 2, nh - 6), 0xfff4dc);
                     if (nw > 28 * s and nh >= 12 * s) {
                         var lb: [8]u8 = undefined;

@@ -1,0 +1,14 @@
+# Zig build outputs
+.zig-cache/
+zig-out/
+
+# Generated probe / verification artifacts
+*.tmp
+*.roundtrip.tmp
+*_probe.*
+itest_*.png
+replica_full.wav
+piano_test.wav
+piano_test.tsproj
+daw_ui.png
+replica_ui.png

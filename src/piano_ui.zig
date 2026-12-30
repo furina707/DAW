@@ -1,4 +1,4 @@
-//! Continuous whole-track Piano Roll + playable virtual keyboard for ToneStudio DAW.
+//! Continuous whole-track Piano Roll + playable virtual keyboard for DAW.
 //! All clips of the active piano track are shown as ONE continuous timeline of notes
 //! (absolute beat coordinates), so scrolling reveals the entire song without switching clips.
 //! Editing maps back to the owning clip via NoteRef{clip, idx}.

@@ -1,4 +1,4 @@
-//! ToneStudio DAW — pure Zig interface driven by CPUI.
+//! DAW — pure Zig interface driven by CPUI.
 //! UX features: interactive timeline (seek/select/drag clips), piano roll with undo,
 //! persistent state bindings (no dangling stack pointers), clear M/S/Delete controls.
 const std = @import("std");
@@ -1548,7 +1548,7 @@ fn drawTransportCb(cnv: *cpui.Canvas, ctx: *cpui.Context, r: cpui.Rect, _: ?*any
 }
 
 fn runDawWindow(alloc: std.mem.Allocator, _: *App) !void {
-    try cpui.win32.runWithPaint(alloc, "音序工坊 DAW · ToneStudio", 1440, 860, 1.0, buildHook, paintHook);
+    try cpui.win32.runWithPaint(alloc, "DAW", 1440, 860, 1.0, buildHook, paintHook);
 }
 
 /// Full mouse-interaction simulation on CPUI context (verifies real widget rects, hit-testing, undo, mute, roll editing).

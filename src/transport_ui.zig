@@ -1,4 +1,4 @@
-//! DAW-style icon transport console for ToneStudio.
+//! DAW-style icon transport console.
 //! Renders a rounded console bar with play/pause, stop, rewind, monospace
 //! cyan-green playhead time + "播放位置", playing progress bar, paused badge,
 //! and an editable numeric BPM card. Drawing and hit-testing share one geometry.
@@ -124,7 +124,7 @@ pub fn draw(
         .{ .x = note_x + 10 * s, .y = note_y - 9 * s },
         0x9d75ff,
     );
-    _ = ctx.fonts.draw(cnv, r.x + 35 * s, r.y + (r.h - 16 * s) * 0.5 - 2 * s, "音序工坊", 14 * s, 0x9d75ff, true);
+    _ = ctx.fonts.draw(cnv, r.x + 35 * s, r.y + (r.h - 16 * s) * 0.5 - 2 * s, "DAW", 14 * s, 0x9d75ff, true);
 
     // One soft divider separating the tight transport group from the time readout
     const sep_y = r.y + 18 * s;

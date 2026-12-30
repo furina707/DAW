@@ -1,4 +1,4 @@
-//! Interactive arrangement timeline panel for ToneStudio (CPUI customArea).
+//! Interactive arrangement timeline panel for DAW (CPUI customArea).
 //! Ergonomics:
 //! - Left track header gutter aligned 1:1 with lanes (always shows every track name + M/S state)
 //! - Bar + second ruler labels

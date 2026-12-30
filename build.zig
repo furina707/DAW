@@ -18,14 +18,14 @@ pub fn build(b: *std.Build) void {
         mod.linkSystemLibrary(lib, .{});
     }
     const exe = b.addExecutable(.{
-        .name = "ToneStudio",
+        .name = "DAW",
         .root_module = mod,
     });
     exe.subsystem = .windows;
     b.installArtifact(exe);
 
     const run = b.addRunArtifact(exe);
-    const run_step = b.step("run", "Run ToneStudio DAW");
+    const run_step = b.step("run", "Run DAW");
     run_step.dependOn(&run.step);
 
     // CPUI unit tests (pure Zig)
